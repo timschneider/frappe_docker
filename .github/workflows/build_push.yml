@@ -42,14 +42,12 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
-      - name: Validate and encode custom_apps.json
+      - name: Validate custom_apps.json
         run: |
           if ! jq empty custom_apps.json; then
             echo "custom_apps.json is not valid JSON!"
             exit 1
           fi
-          APPS_JSON_BASE64=$(base64 -w 0 custom_apps.json)
-          echo "APPS_JSON_BASE64=$APPS_JSON_BASE64" >> "$GITHUB_ENV"
 
       - name: Build and push Docker image
         id: push
@@ -60,7 +58,9 @@ jobs:
             FRAPPE_PATH=https://github.com/frappe/frappe
             FRAPPE_BUILD=${{ steps.versions.outputs.frappe_build }}
             FRAPPE_BRANCH=${{ steps.versions.outputs.frappe_branch }}
-            APPS_JSON_BASE64=${{ env.APPS_JSON_BASE64 }}
+            CACHE_BUST=${{ github.run_id }}
+          secret-files: |
+            apps_json=./custom_apps.json
           file: ./images/layered/Containerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}

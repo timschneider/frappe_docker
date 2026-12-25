@@ -4,17 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Customized Frappe Docker deployment for a German ERPNext installation. Based on the official [frappe_docker](https://github.com/frappe/frappe_docker) repository (rebased onto v2.1.0), extended with Germany-specific apps (DATEV, ERPNext Germany, EU eInvoice) from ALYF. Images are built and pushed to GitHub Container Registry (ghcr.io) via GitHub Actions on the `release` branch.
+Customized Frappe Docker deployment for a German ERPNext installation. Based on the official [frappe_docker](https://github.com/frappe/frappe_docker) repository (follows its `version-15` branch), extended with Germany-specific apps (DATEV, ERPNext Germany, EU eInvoice) from ALYF. Images are built and pushed to GitHub Container Registry (ghcr.io) via GitHub Actions on the `release` branch.
 
 ## Build & Deploy
 
 ### Building the custom image locally
 
 ```bash
-export APPS_JSON_BASE64=$(base64 -w 0 custom_apps.json)
 docker build \
   --build-arg=FRAPPE_BRANCH=version-15 \
-  --build-arg=APPS_JSON_BASE64=$APPS_JSON_BASE64 \
+  --build-arg=CACHE_BUST=$(date +%s) \
+  --secret=id=apps_json,src=custom_apps.json \
   --tag=custom-erpnext:latest \
   --file=images/layered/Containerfile .
 ```
@@ -87,7 +87,7 @@ Infrastructure services (DB, Redis, proxy) are added via `overrides/compose.*.ya
 
 ### Custom apps
 
-`custom_apps.json` is the central configuration — a JSON array of `{url, branch}` objects defining which Frappe apps to install. The CI pipeline base64-encodes this file and passes it as `APPS_JSON_BASE64` build arg. Modifying this file and pushing to `release` triggers a new image build.
+`custom_apps.json` is the central configuration — a JSON array of `{url, branch}` objects defining which Frappe apps to install. The build reads it from the BuildKit secret `apps_json`; without that secret the image contains only Frappe, and the build does not fail. Modifying this file and pushing to `release` triggers a new image build.
 
 Current apps: ERPNext, Payments, HRMS, eCommerce Integrations, Webshop, ERPNext DATEV, ERPNext Germany, ERPNext PDF-on-Submit, EU eInvoice.
 
@@ -109,12 +109,12 @@ Auto-update workflow (`.github/workflows/check_updates.yml`):
 
 ### Key build args
 
-| Arg                | Purpose                                       |
-| ------------------ | --------------------------------------------- |
-| `FRAPPE_BRANCH`    | Frappe framework version to install           |
-| `FRAPPE_BUILD`     | Pre-built base image tag (for layered builds) |
-| `FRAPPE_PATH`      | Frappe git repository URL                     |
-| `APPS_JSON_BASE64` | Base64-encoded custom_apps.json               |
+| Arg             | Purpose                                       |
+| --------------- | --------------------------------------------- |
+| `FRAPPE_BRANCH` | Frappe framework version to install           |
+| `FRAPPE_BUILD`  | Pre-built base image tag (for layered builds) |
+| `FRAPPE_PATH`   | Frappe git repository URL                     |
+| `CACHE_BUST`    | Any new value forces a fresh `bench init`     |
 
 ## Devstack (VS Code Dev Container)
 

@@ -1,12 +1,16 @@
 services:
   frontend:
+    environment:
+      TRUST_UPSTREAM_FORWARDED_PROTO: ${TRUST_UPSTREAM_FORWARDED_PROTO:-on}
     networks:
-      - traefik-public
-      - bench-network
+      traefik-public: {}
+      bench-network:
+        aliases:
+          - ${ROUTER?ROUTER not set}-frontend
     labels:
       - traefik.enable=true
       - traefik.docker.network=traefik-public
-      - traefik.http.services.${ROUTER?ROUTER not set}.loadbalancer.server.port=8080
+      - traefik.http.services.${ROUTER?ROUTER not set}.loadbalancer.server.port=${NGINX_LISTEN_PORT:-8080}
       - traefik.http.routers.${ROUTER}-http.service=${ROUTER}
       - traefik.http.routers.${ROUTER}-http.entrypoints=http
       - traefik.http.routers.${ROUTER}-http.rule=${SITES_RULE?SITES_RULE not set}
@@ -19,9 +23,9 @@ services:
       - mariadb-network
       - bench-network
   websocket:
+    # Resolve backend only on this bench, even when other benches share MariaDB.
     networks:
       - bench-network
-      - mariadb-network
   scheduler:
     networks:
       - bench-network
@@ -37,12 +41,10 @@ services:
   redis-cache:
     networks:
       - bench-network
-      - mariadb-network
 
   redis-queue:
     networks:
       - bench-network
-      - mariadb-network
 
 networks:
   traefik-public:

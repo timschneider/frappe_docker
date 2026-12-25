@@ -1,3 +1,7 @@
+---
+title: Setup Examples
+---
+
 # Setup Examples
 
 This guide provides practical examples for common setup scenarios. These examples build upon the [container setup guide](01-overview.md) and demonstrate how to combine the base compose file with overrides.
@@ -80,6 +84,12 @@ Setup Frappe/ERPNext using containerized MariaDB and Redis with Let's Encrypt SS
 
 - Set `LETSENCRYPT_EMAIL` and `SITES_RULE` environment variables
 - DNS must point to your server IP
+
+The following example uses one controlled stack. Set `FORWARDED_ALLOW_IPS=*` in
+`.env` so Gunicorn recognizes HTTPS forwarded by the frontend. Keep the backend
+port unpublished and trust every service that can reach it. See
+[forwarded HTTPS setup](../11-how-to/13-configure-forwarded-https.md)
+for shared networks and stricter allowlists.
 
 ```sh
 # Generate YAML

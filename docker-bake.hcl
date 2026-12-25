@@ -6,18 +6,25 @@ variable "REGISTRY_USER" {
 }
 
 variable PYTHON_VERSION {
-    default = "3.11.6"
+    default = "3.11"
 }
 variable NODE_VERSION {
-    default = "20.19.2"
+    default = "22"
+}
+variable DEBIAN_BASE {
+    default = "bookworm"
+}
+
+variable "INSTALL_WKHTMLTOPDF" {
+    default = "true"
 }
 
 variable "FRAPPE_VERSION" {
-    default = "develop"
+    default = "version-15"
 }
 
 variable "ERPNEXT_VERSION" {
-    default = "develop"
+    default = "version-15"
 }
 
 variable "FRAPPE_REPO" {
@@ -41,6 +48,12 @@ variable "LATEST_BENCH_RELEASE" {
 target "bench" {
     args = {
         GIT_REPO = "${BENCH_REPO}"
+        DEBIAN_BASE = "${DEBIAN_BASE}"
+        INSTALL_WKHTMLTOPDF = "${INSTALL_WKHTMLTOPDF}"
+    }
+    labels = {
+        "org.opencontainers.image.source" = "https://github.com/frappe/frappe_docker"
+        "org.opencontainers.image.url" = "https://github.com/frappe/frappe_docker"
     }
     context = "images/bench"
     target = "bench"
@@ -60,6 +73,10 @@ target "bench-test" {
 
 group "default" {
     targets = ["erpnext", "base", "build"]
+}
+
+group "base-images" {
+    targets = ["base", "build"]
 }
 
 function "tag" {
@@ -85,6 +102,12 @@ target "default-args" {
         ERPNEXT_BRANCH = "${ERPNEXT_VERSION}"
         PYTHON_VERSION = "${PYTHON_VERSION}"
         NODE_VERSION = "${NODE_VERSION}"
+        DEBIAN_BASE = "${DEBIAN_BASE}"
+        INSTALL_WKHTMLTOPDF = "${INSTALL_WKHTMLTOPDF}"
+    }
+    labels = {
+        "org.opencontainers.image.source" = "https://github.com/frappe/frappe_docker"
+        "org.opencontainers.image.url" = "https://github.com/frappe/frappe_docker"
     }
 }
 
@@ -109,5 +132,5 @@ target "build" {
     context = "."
     dockerfile = "images/production/Containerfile"
     target = "build"
-    tags = tag("build", "${ERPNEXT_VERSION}")
+    tags = tag("build", "${FRAPPE_VERSION}")
 }

@@ -1,23 +1,33 @@
+---
+title: Build Setup
+---
+
 This guide walks you through building Frappe images from the repository resources.
 
 # Prerequisites
 
 - git
-- docker or podman
+- Docker with Buildx, or Podman (see [builder compatibility](#builder-compatibility))
 - docker compose v2 or podman compose
 
 > Install containerization software according to the official maintainer documentation. Avoid package managers when not recommended, as they frequently cause compatibility issues.
 
+## Builder compatibility
+
+Use Docker with BuildKit/Buildx or Podman with Buildah. The `custom` and `layered` images require support for [build secret mounts](https://docs.docker.com/build/building/secrets/) (`RUN --mount=type=secret`) to read `apps.json`.
+
+The Containerfiles select the stable Dockerfile frontend with `# syntax=docker/dockerfile:1`. Bench permissions are applied with `chmod` in the builder stage, so symbolic `COPY --chmod` support is not required.
+
 # Clone this repo
 
 ```bash
-git clone https://github.com/frappe/frappe_docker
+git clone --branch version-15 https://github.com/frappe/frappe_docker
 cd frappe_docker
 ```
 
 # Define custom apps
 
-If you dont want to install specific apps to the image skip this section.
+If you don't want to include custom apps in the image, skip this section.
 
 To include custom apps in your image, create an `apps.json` file in the repository root:
 
@@ -38,23 +48,22 @@ To include custom apps in your image, create an `apps.json` file in the reposito
 ]
 ```
 
-Then generate a base64-encoded string from this file:
+# Build custom images
 
-```bash
-export APPS_JSON_BASE64=$(base64 -w 0 apps.json)
-```
-
-# Build the image
+## Manually
 
 Choose the appropriate build command based on your container runtime and desired image type. This example builds the `layered` image with the custom `apps.json` you created.
+
+> **Security note:** The `apps.json` file is passed as a [BuildKit secret](https://docs.docker.com/build/building/secrets/) so that private repository tokens are **never** stored in image layer metadata. Do not use `--build-arg` for `apps.json` — build arguments are permanently visible via `docker image history`.
 
 `Docker`:
 
 ```bash
 docker build \
+ --no-cache \
  --build-arg=FRAPPE_PATH=https://github.com/frappe/frappe \
  --build-arg=FRAPPE_BRANCH=version-15 \
- --build-arg=APPS_JSON_BASE64=$APPS_JSON_BASE64 \
+ --secret=id=apps_json,src=apps.json \
  --tag=custom:15 \
  --file=images/layered/Containerfile .
 ```
@@ -63,31 +72,47 @@ docker build \
 
 ```bash
 podman build \
+ --no-cache \
  --build-arg=FRAPPE_PATH=https://github.com/frappe/frappe \
  --build-arg=FRAPPE_BRANCH=version-15 \
- --build-arg=APPS_JSON_BASE64=$APPS_JSON_BASE64 \
+ --secret=id=apps_json,src=apps.json \
  --tag=custom:15 \
  --file=images/layered/Containerfile .
 ```
 
-## Build args
+## Automated
 
-| Arg                  | Purpose                                                                                       |
-| -------------------- | --------------------------------------------------------------------------------------------- |
-| **Frappe Framework** |                                                                                               |
-| FRAPPE_PATH          | Repository URL for Frappe framework source code. Defaults to https://github.com/frappe/frappe |
-| FRAPPE_BRANCH        | Branch to use for Frappe framework. Defaults to version-15                                    |
-| **Custom Apps**      |                                                                                               |
-| APPS_JSON_BASE64     | Base64-encoded JSON string from apps.json defining apps to install                            |
-| **Dependencies**     |                                                                                               |
-| PYTHON_VERSION       | Python version for the base image                                                             |
-| NODE_VERSION         | Node.js version                                                                               |
-| WKHTMLTOPDF_VERSION  | wkhtmltopdf version                                                                           |
-| **bench only**       |                                                                                               |
-| DEBIAN_BASE          | Debian base version for the bench image, defaults to `bookworm`                               |
-| WKHTMLTOPDF_DISTRO   | use the specified distro for debian package. Default is `bookworm`                            |
+This repository is fully suited for automated builds, i.e. using CI/CD pipelines.
 
-# env file
+To choose and configure when a CI build fetches fresh application sources, follow [Control application-source refreshes in CI builds](../11-how-to/06-control-source-refreshes-in-ci-builds.md). For the deployment migration stage, see [Automate site migrations](../11-how-to/11-automate-site-migrations.md).
+
+## Build args, secrets and flags
+
+| Variable             | Purpose                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Frappe Framework** |                                                                                                                               |
+| FRAPPE_PATH          | Repository URL for Frappe framework source code. Defaults to <https://github.com/frappe/frappe>                               |
+| FRAPPE_BRANCH        | Branch to use for Frappe framework. Defaults to version-15                                                                    |
+| **Custom Apps**      |                                                                                                                               |
+| CACHE_BUST           | Can be used to invalidate the cached layer. See [Build cache reference](../12-reference/04-build-cache.md#cache-invalidation) |
+| (secret) apps_json   | Passed via `--secret=id=apps_json,src=apps.json`. Never use `--build-arg` for this file.                                      |
+| **Dependencies**     |                                                                                                                               |
+| PYTHON_VERSION       | Python version for the base image                                                                                             |
+| NODE_VERSION         | Node.js version                                                                                                               |
+| DEBIAN_BASE          | Debian base version for base and custom images, defaults to `bookworm`                                                        |
+| INSTALL_WKHTMLTOPDF  | Include wkhtmltopdf, defaults to `true`. See the [deprecation plan](../13-explanation/09-wkhtmltopdf-deprecation.md).         |
+| WKHTMLTOPDF_VERSION  | wkhtmltopdf version                                                                                                           |
+| WKHTMLTOPDF_DISTRO   | use the specified distro for debian package. Default is `bookworm`                                                            |
+| INSTALL_CHROMIUM     | Configure chromium installation, defaults to `true` - needed for Frappe Workbench version >15                                 |
+
+The custom and production images enable pnpm through Corepack. If the selected
+Node.js version does not bundle Corepack, the image installs it separately.
+Apps can select their pnpm version with the `packageManager` field in
+`package.json`; Corepack downloads that version when the app build first uses pnpm.
+
+# Deploy the stack
+
+## env file
 
 The compose file requires several environment variables. You can either export them on your system or create a `.env` file.
 
@@ -101,7 +126,7 @@ For this setup, make sure **at least** the following values are added to `custom
 
 ```txt
 CUSTOM_IMAGE=custom
-CUSTOM_TAG=15
+CUSTOM_TAG=16
 PULL_POLICY=missing
 ```
 
@@ -111,7 +136,7 @@ PULL_POLICY=missing
 **⚠️ This is not meant to be a complete `.env` configuration guide. These are only the minimal additions required for this example.
 Please have a look at [env-variables.md](04-env-variables.md) for a full description of all available variables and adjust them according to your needs.**
 
-# Creating the final compose file
+## Creating the final compose file
 
 Combine the base compose file with appropriate overrides for your use case. This example adds MariaDB, Redis, and exposes ports on `:8080`:
 
