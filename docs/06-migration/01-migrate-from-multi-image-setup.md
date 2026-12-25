@@ -1,3 +1,7 @@
+---
+title: Migrate from Multi Image Setup
+---
+
 ## Migrate from multi-image setup
 
 All the containers now use same image. Use `frappe/erpnext` instead of `frappe/frappe-worker`, `frappe/frappe-nginx` , `frappe/frappe-socketio` , `frappe/erpnext-worker` and `frappe/erpnext-nginx`.
@@ -19,7 +23,7 @@ frontend:
   command:
     - nginx-entrypoint.sh
   environment:
-    BACKEND: backend:8000
+    BACKEND: ${BACKEND:-backend:8000}
     SOCKETIO: websocket:9000
   volumes:
     - sites:/home/frappe/frappe-bench/sites
@@ -28,34 +32,37 @@ frontend:
 
 ### Websocket
 
-For `websocket` service to act as socketio backend, you need to pass `["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]` as container `command`
-
-Example change:
+Keep the image entrypoint so Socket.IO uses the internal Gunicorn address.
+Set `BACKEND` once in `.env` to change the address for both services.
 
 ```yaml
-# ... removed for brevity
 websocket:
   image: frappe/erpnext:${ERPNEXT_VERSION:?ERPNext version not set}
-  command:
-    - node
-    - /home/frappe/frappe-bench/apps/frappe/socketio.js
-# ... removed for brevity
+  command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+  environment:
+    BACKEND: ${BACKEND:-backend:8000}
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
 ```
 
 ### Configurator
 
-For `configurator` service to act as run once configuration job, you need to pass `["bash", "-c"]` as container `entrypoint` and bash script inline to yaml. There is no `configure.py` in the container now.
-
-Example change:
+The configurator writes settings to the shared `sites` volume.
+`bash -ec` stops on the first error so dependent services wait for success.
 
 ```yaml
 # ... removed for brevity
 configurator:
   image: frappe/erpnext:${ERPNEXT_VERSION:?ERPNext version not set}
   restart: "no"
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
   entrypoint:
     - bash
-    - -c
+    - -ec
   command:
     - >
       bench set-config -g db_host $$DB_HOST;
@@ -85,6 +92,11 @@ Example change:
 create-site:
   image: frappe/erpnext:${ERPNEXT_VERSION:?ERPNext version not set}
   restart: "no"
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
   entrypoint:
     - bash
     - -c
@@ -110,3 +122,14 @@ create-site:
 
 # ... removed for brevity
 ```
+
+## Upgrading from images with a nested sites/assets volume
+
+Previous images declared `VOLUME /home/frappe/frappe-bench/sites/assets` separately. This created an implicit nested mountpoint inside the `sites` volume, which could cause Docker to attach different anonymous volumes per container in multi-container setups.
+That declaration has been removed. `sites` is now the single shared mount, consistent with the compose setup and docs.
+
+**After pulling the updated image:**
+
+- Recreate all containers (`docker compose up --force-recreate`). Without this, Docker may keep the old anonymous `sites/assets` volume
+  attached from before the change.
+- No `bench build` is needed — this only fixes mount consistency, not the asset workflow.
