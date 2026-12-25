@@ -2,7 +2,7 @@
 
 Upgrade plan for this fork: a custom image with the German apps from ALYF and our own `procurement_ai` app.
 
-> **Status: planned, nothing implemented yet.** Findings are from 2026-11-06. Version numbers will age, so start with [Refresh the versions](#refresh-the-versions).
+> **Status: planned, nothing implemented yet.** Findings are from 2026-11-06, the "Now" column in the version table is from 2026-12-25. Version numbers will age, so start with [Refresh the versions](#refresh-the-versions).
 
 ## Summary
 
@@ -45,17 +45,17 @@ Production configuration isn't in this repo, so these need an answer before step
 
 | Component                               | Now          | Target       | Notes                                            |
 | --------------------------------------- | ------------ | ------------ | ------------------------------------------------ |
-| `frappe/base`, Frappe (`frappe_branch`) | `v15.124.0`  | `v16.55.2`   | Includes the MCP server                          |
-| `frappe/build` (`frappe_build`)         | `v15.124.1`  | `v16.54.0`   | Tagged by ERPNext version                        |
-| ERPNext                                 | `v15.124.1`  | `v16.54.0`   | Requires Frappe `>=16.55.0`                      |
-| HRMS                                    | `v15.64.6`   | `v16.53.1`   | Requires Frappe and ERPNext `>=16.50.0`          |
+| `frappe/base`, Frappe (`frappe_branch`) | `v15.131.1`  | `v16.55.2`   | Includes the MCP server                          |
+| `frappe/build` (`frappe_build`)         | `v15.131.1`  | `v16.54.0`   | Tagged by ERPNext version                        |
+| ERPNext                                 | `v15.129.3`  | `v16.54.0`   | Requires Frappe `>=16.55.0`                      |
+| HRMS                                    | `v15.64.13`  | `v16.53.1`   | Requires Frappe and ERPNext `>=16.50.0`          |
 | Payments                                | `version-15` | `version-16` | No tags exist                                    |
 | Webshop                                 | `version-15` | `version-16` | No tags exist, last push 2026-09-15              |
 | eCommerce Integrations                  | `v1.20.3`    | `v16.0.0`    |                                                  |
-| ERPNext DATEV                           | `v15.3.8`    | `v16.0.2`    |                                                  |
-| ERPNext Germany                         | `v15.24.1`   | `v16.2.2`    |                                                  |
-| ERPNext PDF-on-Submit                   | `v15.6.0`    | `v16.3.1`    |                                                  |
-| EU eInvoice                             | `v15.17.0`   | `v16.3.0`    | Requires Frappe `>=16.30.0`, ERPNext `>=16.34.2` |
+| ERPNext DATEV                           | `v15.4.0`    | `v16.0.2`    |                                                  |
+| ERPNext Germany                         | `v15.26.0`   | `v16.2.2`    |                                                  |
+| ERPNext PDF-on-Submit                   | `v15.7.0`    | `v16.3.1`    |                                                  |
+| EU eInvoice                             | `v15.18.0`   | `v16.3.0`    | Requires Frappe `>=16.30.0`, ERPNext `>=16.34.2` |
 | `procurement_ai`                        | `version-15` | `version-16` | Branch must be created (step 1)                  |
 
 ### Refresh the versions
@@ -147,7 +147,7 @@ Work in `development/apps/Automated-purchase-process`. Line numbers refer to com
 
 ## Step 2: Update this repo
 
-- [ ] Merge or close the open v15 auto-update PR (#32) first.
+- [ ] Merge or close any open v15 auto-update PR first. None was open on 2026-12-25.
 - [ ] `custom_apps.json`: set the targets from the version table.
 - [ ] `versions.json`: set `frappe_build` and `frappe_branch`.
 - [ ] `images/layered/Containerfile`: change the `FRAPPE_BUILD` and `FRAPPE_BRANCH` defaults to `version-16`. CI passes explicit values, so this only affects local builds and the local dev container.
