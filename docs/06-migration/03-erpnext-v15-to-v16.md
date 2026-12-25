@@ -39,7 +39,7 @@ Production configuration isn't in this repo, so these need an answer before step
 | Python    | 3.10+   | 3.14 | Comes with the `frappe/base` and `frappe/build` images    |
 | Node.js   | 18+     | 24   | Comes with the `frappe/base` and `frappe/build` images    |
 | MariaDB   | 10.6.6+ | 11.8 | `overrides/compose.mariadb.yaml` already uses 11.8        |
-| Redis     | 6       | 6+   | `overrides/compose.redis.yaml` uses 6.2, no change needed |
+| Redis     | 6       | 6+   | `overrides/compose.redis.yaml` uses 8.6, no change needed |
 
 ## Target versions
 
@@ -151,21 +151,14 @@ Work in `development/apps/Automated-purchase-process`. Line numbers refer to com
 - [ ] `custom_apps.json`: set the targets from the version table.
 - [ ] `versions.json`: set `frappe_build` and `frappe_branch`.
 - [ ] `images/layered/Containerfile`: change the `FRAPPE_BUILD` and `FRAPPE_BRANCH` defaults to `version-16`. CI passes explicit values, so this only affects local builds and the local dev container.
-- [ ] `compose.yaml`: add the Chromium path to the `configurator` command, as upstream does. Print formats converted to the new editor render with Chromium:
-
-  ```yaml
-  bench set-config -gp socketio_port $$SOCKETIO_PORT;
-  bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell;
-  ```
-
-- [ ] `example.env` and `pwd.yml`: set the new ERPNext tag. In `pwd.yml`, also change `mariadb:10.6` to `mariadb:11.8`.
+- [ ] `example.env` and `pwd.yml`: set the new ERPNext tag.
 - [ ] `docker-bake.hcl`: update the `PYTHON_VERSION` (3.11.6) and `NODE_VERSION` (20.19.2) defaults. CI doesn't use them.
 - [ ] `development/installer.py`: change the default branch to `version-16`.
-- [ ] `CLAUDE.md`: update the `FRAPPE_BRANCH=version-15` build example and the app table. The "rebased onto v2.1.0" statement is also out of date.
+- [ ] `CLAUDE.md`: update the `FRAPPE_BRANCH=version-15` build example and the app table. Also change the statement that the fork follows upstream `version-15`.
 
 After the switch, `check_updates.py` follows v16 on its own, because it reads the major version from the pins. It skips branch-style refs, so Payments, Webshop and `procurement_ai` keep following their branch tip at build time, as they do today.
 
-A rebase onto upstream v4.x doesn't look necessary for this migration. The fork is 473 commits behind v4.2.0, and upstream changed the layered Containerfile (secret mount instead of `APPS_JSON_BASE64`, assets entrypoint). Treat that as a separate decision unless the test build or the asset check in step 5 says otherwise.
+Upstream keeps separate lines for each Frappe version: `version-15` for v15 and `main` for v16. This fork follows `version-15` for now. For v16, merge upstream `main` as part of this step, and don't do it earlier: its `configurator` sets `webserver_port`, which v15 also uses for public links.
 
 ## Step 3: Move the devstack
 
@@ -220,16 +213,16 @@ Both CI triggers can reach production:
 ### Build locally
 
 ```bash
-export APPS_JSON_BASE64=$(base64 -w 0 custom_apps.json)
 docker build \
   --build-arg=FRAPPE_BUILD=$(jq -r .frappe_build versions.json) \
   --build-arg=FRAPPE_BRANCH=$(jq -r .frappe_branch versions.json) \
-  --build-arg=APPS_JSON_BASE64=$APPS_JSON_BASE64 \
+  --build-arg=CACHE_BUST=$(date +%s) \
+  --secret=id=apps_json,src=custom_apps.json \
   --tag=custom-erpnext:v16-test \
   --file=images/layered/Containerfile .
 ```
 
-This is the first real test of the old layered Containerfile against the v16 images, and of all apps installing together through `bench`.
+This is the first real test of the layered Containerfile against the v16 images, and of all apps installing together through `bench`.
 
 ### Rehearse on a copy of production
 
@@ -249,7 +242,7 @@ Start from the v15 state so that the rehearsal also covers the image swap and th
 
 ### Check for stale assets
 
-The fork's Containerfile declares `sites/assets` as an anonymous volume. Compose can carry anonymous volumes over when it recreates a container, so the frontend may keep serving v15 JS. This is a suspicion and hasn't been observed. If it happens, `docker compose up -d --renew-anon-volumes` recreates only the anonymous volumes and leaves the named `sites` and `db-data` volumes alone. Upstream solved this with an entrypoint that re-links the assets.
+The image links `sites/assets` to the assets baked into the image each time a container starts. Images built before the merge of upstream `version-15` used an anonymous volume there instead. If production still runs such an image, check that the first start replaces it, and that the frontend serves v16 JS. If it doesn't, `docker compose up -d --renew-anon-volumes` recreates only the anonymous volumes and leaves the named `sites` and `db-data` volumes alone.
 
 ### Acceptance checks
 

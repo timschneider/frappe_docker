@@ -1,3 +1,7 @@
+---
+title: Getting Started
+---
+
 # Getting Started
 
 ## Prerequisites
@@ -23,7 +27,7 @@ Here is a screenshot showing the settings in Docker Desktop on Mac
 Clone and change directory to frappe_docker directory
 
 ```shell
-git clone https://github.com/frappe/frappe_docker.git
+git clone --branch version-15 https://github.com/frappe/frappe_docker.git
 cd frappe_docker
 ```
 
@@ -62,7 +66,7 @@ After the extensions are installed, you can:
 Notes:
 
 - The `development` directory is ignored by git. It is mounted and available inside the container. Create all your benches (installations of bench, the tool that manages frappe) inside this directory.
-- Node v14 and v10 are installed. Check with `nvm ls`. Node v14 is used by default.
+- The shared Bench image includes Node.js 22 and Python 3.12 for v15 development.
 
 ### Setup first bench
 
@@ -73,28 +77,29 @@ Run the following commands in the terminal inside the container. You might need 
 NOTE: Prior to doing the following, make sure the user is **frappe**.
 
 ```shell
-bench init --skip-redis-config-generation frappe-bench
+nvm use 22
+PYENV_VERSION=3.12 bench init --skip-redis-config-generation --frappe-branch version-15 frappe-bench
 cd frappe-bench
 ```
 
-To setup frappe framework version 14 bench set `PYENV_VERSION` environment variable to `3.10.5` (default) and use NodeJS version 16 (default),
+At this point the the directory structure will be very close to this, if not exact,
 
-```shell
-# Use default environments
-bench init --skip-redis-config-generation --frappe-branch version-14 frappe-bench
-# Or set environment versions explicitly
-nvm use v16
-PYENV_VERSION=3.10.13 bench init --skip-redis-config-generation --frappe-branch version-14 frappe-bench
-# Switch directory
-cd frappe-bench
 ```
-
-To setup frappe framework version 13 bench set `PYENV_VERSION` environment variable to `3.9.17` and use NodeJS version 14,
-
-```shell
-nvm use v14
-PYENV_VERSION=3.9.17 bench init --skip-redis-config-generation --frappe-branch version-13 frappe-bench
-cd frappe-bench
+development/
+├── frappe-bench/           # Your actual Frappe installation
+│   ├── apps/              # All installed Frappe applications
+│   │   ├── frappe/        # Core framework (don't modify directly)
+│   │   ├── erpnext/       # ERPNext application (if installed)
+│   │   └── my_custom_app/ # Your custom apps (edit freely)
+│   ├── sites/             # Multi-tenant sites
+│   │   ├── development.localhost/     # Default dev site
+│   │   │   ├── site_config.json      # Site-specific config
+│   │   │   └── private/files/        # Uploaded files
+│   │   └── common_site_config.json   # Shared configuration
+│   ├── env/               # Python virtual environment
+│   ├── logs/              # Application logs
+│   └── config/            # Bench-level configuration
+└── .vscode/               # VSCode workspace settings
 ```
 
 ### Setup hosts
@@ -118,6 +123,19 @@ For any reason the above commands fail, set the values in `common_site_config.js
   "redis_socketio": "redis://redis-queue:6379"
 }
 ```
+
+### Configure Chromium for PDF generation
+
+For Frappe v16 and later, configure the bench to use Chromium included in the
+bench image. Run this from the bench directory, including for existing benches:
+
+```shell
+bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
+```
+
+Without this setting, Frappe downloads a separate browser that may fail to start
+because of missing system libraries. The `development/installer.py` script sets
+this automatically for new benches.
 
 ### Edit Honcho's Procfile
 
@@ -250,7 +268,7 @@ Sample `apps-example.json` is used by default, it installs erpnext on current st
 > You may have apps in private repos which may require ssh access. You may use SSH from your home directory on linux (configurable in docker-compose.yml).
 
 ```shell
-python installer.py  #pass --db-type postgres for postgresdb
+python installer.py --py-version 3.12 --node-version 22
 ```
 
 For command help
@@ -354,7 +372,7 @@ The first command can take a few seconds to be executed, this is to be expected.
 
 ## Manually start containers
 
-In case you don't use VSCode, you may start the containers manually with the following command:
+The example configuration forwards development ports through VS Code and does not publish them through Docker. If you don't use VS Code, first follow the [CLI-only port configuration](04-alternate-setup.md#configure-ports-for-cli-only-use), then start the containers manually:
 
 ### Running the containers
 

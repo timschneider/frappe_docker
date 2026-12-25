@@ -1,3 +1,7 @@
+---
+title: Getting Started
+---
+
 # Getting Started with Frappe Docker
 
 _A comprehensive guide for developers getting started with Frappe Docker, with comparisons to Django for teams familiar with that framework_
@@ -15,7 +19,7 @@ _A comprehensive guide for developers getting started with Frappe Docker, with c
 - [Fork Management Best Practices](#fork-management-best-practices)
 - [Quick Start Examples](#quick-start-examples)
 - [Framework Comparisons](#framework-comparisons)
-  - [Frappe vs Django](#frappe-vs-django-concepts)
+  - [Frappe vs Django](13-explanation/06-framework-comparisons.md#frappe-vs-django-concepts)
 - [Resources and References](#resources-and-references)
 
 ---
@@ -85,7 +89,7 @@ Four predefined Dockerfiles are available, each serving different use cases:
 - **images/layered/** - Same final contents as `custom` but based on prebuilt images from Docker Hub; faster builds for production when using Frappe-managed dependency versions
 - **images/production/** - Installs only Frappe and ERPNext (not customizable with `apps.json`); best for **quick starts or exploration**; for real deployments, use `custom` or `layered`
 
-> **Note:** For detailed build arguments and advanced configuration options, see [docs/container-setup/01-overview.md](container-setup/01-overview.md).
+> **Note:** For detailed build arguments and advanced configuration options, see [docs/02-setup/01-overview.md](02-setup/01-overview.md).
 
 ### 📁 overrides/ - Compose File Extensions
 
@@ -181,7 +185,7 @@ bench --site mysite.com console
 Perfect for evaluating Frappe Docker without any local setup:
 
 ```bash
-git clone https://github.com/frappe/frappe_docker
+git clone --branch version-15 https://github.com/frappe/frappe_docker
 cd frappe_docker
 docker compose -f pwd.yml up -d
 
@@ -332,220 +336,11 @@ docker compose -f pwd.yml exec backend bench --site mysite.com backup --with-fil
 
 ## Docker Concepts: Bind Mounts
 
-### What Are Bind Mounts?
-
-Bind mounts create a direct connection between a directory on your host machine and a directory inside a container. Changes in either location are immediately reflected in the other - perfect for development where you want to edit code on your host and see changes in the container.
-
-### Bind Mount vs Named Volume vs Anonymous Volume
-
-| Type                 | Syntax                         | Use Case                   | Persistence                  |
-| -------------------- | ------------------------------ | -------------------------- | ---------------------------- |
-| **Bind Mount**       | `./local/path:/container/path` | Development, config files  | On host filesystem           |
-| **Named Volume**     | `volume_name:/container/path`  | Production data, databases | Docker-managed               |
-| **Anonymous Volume** | `/container/path`              | Temporary/cache data       | Docker-managed, auto-deleted |
-
-### Bind Mount Examples
-
-```yaml
-services:
-  backend:
-    volumes:
-      # Development: Edit code on host, run in container
-      - ./my_custom_app:/home/frappe/frappe-bench/apps/my_custom_app
-
-      # Configuration: Override container config with host file
-      - ./custom-config.json:/home/frappe/frappe-bench/sites/common_site_config.json:ro # :ro = read-only
-
-      # Logs: Access container logs on host for debugging
-      - ./logs:/home/frappe/frappe-bench/logs
-
-      # Database (not recommended for production)
-      - ./data/mysql:/var/lib/mysql
-
-  # Named volume for production database
-  db:
-    volumes:
-      - db_data:/var/lib/mysql # Managed by Docker, survives container deletion
-
-volumes:
-  db_data: # Define named volume
-```
-
-### Performance Optimization (macOS/Windows)
-
-Docker on macOS/Windows uses a VM, making bind mounts slower. Use these flags:
-
-```yaml
-volumes:
-  # :cached - Host writes are buffered (good for general development)
-  - ./development:/home/frappe/frappe-bench:cached
-
-  # :delegated - Container writes are buffered (best when container writes heavily)
-  - ./development:/home/frappe/frappe-bench:delegated
-
-  # :consistent - Full synchronization (slowest but safest)
-  - ./development:/home/frappe/frappe-bench:consistent
-```
-
-**Recommendation:** Use `:cached` for most development work on macOS/Windows.
+See [Bind mounts and volumes](13-explanation/02-bind-mounts-and-volumes.md) for the repository's production storage and development source mounts. [Container immutability and persistence](13-explanation/01-container-immutability.md) explains the production boundary between image contents and site data, including [asset handling](13-explanation/03-asset-handling.md).
 
 ## Fork Management Best Practices
 
-### Initial Fork Setup
-
-```bash
-# 1. Fork on GitHub (use the Fork button)
-
-# 2. Clone YOUR fork
-git clone https://github.com/YOUR_USERNAME/frappe_docker
-cd frappe_docker
-
-# 3. Add upstream remote (original repo)
-git remote add upstream https://github.com/frappe/frappe_docker.git
-
-# 4. Verify remotes
-git remote -v
-# origin    https://github.com/YOUR_USERNAME/frappe_docker (your fork)
-# upstream  https://github.com/frappe/frappe_docker (original)
-
-# 5. Create development branch
-git checkout -b my-custom-setup
-```
-
-### Safe Customization Zones
-
-**✅ Safe (Won't conflict with upstream):**
-
-```
-development/                    # Your entire dev environment
-  ├── frappe-bench/            # Local installation
-  └── .vscode/                 # Your editor settings
-
-compose.my-*.yaml              # Your custom compose overrides
-scripts/my-*.sh                # Your custom scripts
-docs/my-*.md                   # Your custom documentation
-.env.local                     # Local environment overrides
-.gitignore.local              # Additional gitignore rules
-```
-
-**⚠️ Modification Needed (May conflict):**
-
-```
-compose.yaml                   # Core - use overrides instead
-docker-bake.hcl               # Build config - use custom files
-images/*/Dockerfile           # Core images - extend rather than modify
-```
-
-**❌ Never Modify (Will break upstream sync):**
-
-```
-.github/workflows/            # CI/CD pipelines
-images/*/                     # Core image definitions
-resources/                    # Core templates
-```
-
-### Keeping Fork Updated
-
-```bash
-# Regularly sync with upstream (weekly recommended)
-git checkout main
-git fetch upstream
-git merge upstream/main
-git push origin main
-
-# Update your development branch
-git checkout my-custom-setup
-git rebase main  # Or: git merge main
-
-# If conflicts occur during rebase:
-# 1. Fix conflicts in files
-# 2. git add <fixed-files>
-# 3. git rebase --continue
-# Or: git rebase --abort  (to cancel)
-```
-
-### Custom Environment Pattern
-
-Create override files for your customizations:
-
-```yaml
-# compose.my-env.yaml
-version: "3.7"
-
-services:
-  backend:
-    environment:
-      # Your custom environment variables
-      - DEVELOPER_MODE=true
-      - MY_API_KEY=${MY_API_KEY}
-    volumes:
-      # Your custom bind mounts
-      - ./development/my-scripts:/home/frappe/my-scripts
-      - ./development/my-config:/home/frappe/config
-
-  # Your additional services
-  my-monitoring:
-    image: prom/prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
-# Use it:
-# docker compose -f compose.yaml -f compose.my-env.yaml up
-```
-
-### .gitignore Strategy
-
-Add to `.gitignore` (or create `.gitignore.local`):
-
-```gitignore
-# Local environment files
-.env.local
-*.local.yaml
-compose.my-*.yaml
-
-# Development artifacts
-development/frappe-bench/sites/*
-development/frappe-bench/apps/*
-!development/frappe-bench/apps.json
-development/frappe-bench/logs/
-development/frappe-bench/env/
-
-# Local customizations
-my-local-configs/
-scripts/my-*.sh
-docs/internal-*.md
-
-# IDE
-.vscode/settings.json.local
-.idea/
-
-# Temporary files
-*.swp
-*.swo
-*~
-.DS_Store
-```
-
-### Contributing Back to Upstream
-
-```bash
-# 1. Create feature branch from main
-git checkout main
-git pull upstream main
-git checkout -b feature/my-improvement
-
-# 2. Make changes and commit
-git add .
-git commit -m "feat: add awesome feature"
-
-# 3. Push to YOUR fork
-git push origin feature/my-improvement
-
-# 4. Create Pull Request on GitHub
-# Go to: https://github.com/frappe/frappe_docker
-# Click "Compare & pull request"
-```
+See [Fork management best practices](11-how-to/08-fork-management.md) for setting up a fork, keeping it updated, and organizing local customizations.
 
 ## Quick Start Examples
 
@@ -555,7 +350,7 @@ git push origin feature/my-improvement
 
 ```bash
 # Clone and run
-git clone https://github.com/frappe/frappe_docker
+git clone --branch version-15 https://github.com/frappe/frappe_docker
 cd frappe_docker
 docker compose -f pwd.yml up -d
 
@@ -668,7 +463,7 @@ docker compose \
 **Goal:** Host multiple Frappe sites on one server
 
 ```bash
-# See: docs/port-based-multi-tenancy.md
+# See: docs/11-how-to/05-publish-multiple-sites-on-different-ports.md
 
 # Quick example:
 # 1. Create multiple sites in development
@@ -684,163 +479,7 @@ bench new-site site2.com
 
 ## Framework Comparisons
 
-> **Note:** This section provides comparisons to other frameworks for developers familiar with them. If you're new to all frameworks, you can skip this section - the rest of the guide is self-contained.
-
-### Frappe vs Django Concepts
-
-#### Project Structure Comparison
-
-**Django Project:**
-
-```python
-myproject/
-├── myproject/          # Project settings
-│   ├── settings.py
-│   ├── urls.py
-│   └── wsgi.py
-├── blog/              # Django app
-│   ├── models.py
-│   ├── views.py
-│   └── urls.py
-├── shop/              # Django app
-└── users/             # Django app
-```
-
-**Frappe Bench:**
-
-```
-bench/
-├── apps/
-│   ├── frappe/        # Core framework (comparable to Django itself)
-│   ├── erpnext/       # Complete business app (like Django + DRF + Celery + admin)
-│   ├── hrms/          # HR Management app
-│   └── my_custom_app/ # YOUR custom app
-└── sites/
-    └── mysite.com/    # Site instance (like Django project + database)
-        ├── site_config.json
-        └── private/files/
-```
-
-#### Conceptual Mapping
-
-| Django             | Frappe            | Notes                                           |
-| ------------------ | ----------------- | ----------------------------------------------- |
-| Model              | DocType           | But includes UI, permissions, API automatically |
-| View               | Controller method | Much less code needed                           |
-| Admin              | Desk              | More powerful, auto-generated                   |
-| DRF Serializer     | Built-in          | Automatic from DocType                          |
-| Celery task        | Background job    | Built-in, no separate setup                     |
-| signals            | hooks.py          | More structured                                 |
-| Management command | bench command     | More discoverable                               |
-
-#### Key Architectural Differences
-
-1. **Multi-tenancy**
-
-   - Django: One app = one database (typically)
-   - Frappe: One installation = many sites, each with own database
-
-2. **Background Jobs**
-
-   - Django: Requires Celery + Redis + worker setup
-   - Frappe: Built-in queue system, just use `enqueue()`
-
-3. **Real-time**
-
-   - Django: Requires Channels + Redis + ASGI setup
-   - Frappe: Socket.IO built-in, automatic for DocType updates
-
-4. **Admin/Management**
-
-   - Django: Admin for models, basic CRUD
-   - Frappe: Full-featured Desk with reports, dashboards, permissions
-
-5. **API**
-   - Django: Manual DRF setup, serializers, views
-   - Frappe: Automatic REST + RPC from DocType definitions
-
-#### Code Comparison Example
-
-**Creating a "Customer" model:**
-
-Django (requires ~50+ lines):
-
-```python
-# models.py
-class Customer(models.Model):
-    name = models.CharField(max_length=100)
-    email = models.EmailField(unique=True)
-
-# serializers.py
-class CustomerSerializer(serializers.ModelSerializer):
-    # ...
-
-# views.py
-class CustomerViewSet(viewsets.ModelViewSet):
-    # ...
-
-# urls.py
-router.register(r'customers', CustomerViewSet)
-
-# admin.py
-@admin.register(Customer)
-class CustomerAdmin(admin.ModelAdmin):
-    # ...
-```
-
-Frappe (DocType JSON + ~10 lines Python):
-
-```json
-// customer.json (auto-generated via UI or code)
-{
-  "name": "Customer",
-  "fields": [
-    { "fieldname": "customer_name", "fieldtype": "Data" },
-    { "fieldname": "email", "fieldtype": "Data", "unique": 1 }
-  ]
-}
-```
-
-```python
-# customer.py (only for custom business logic)
-import frappe
-from frappe.model.document import Document
-
-class Customer(Document):
-    def validate(self):
-        # Custom validation logic only
-        pass
-```
-
-✅ **Automatically includes:**
-
-- REST API (`/api/resource/Customer`)
-- List view, Form view
-- Search, Filters, Sorting
-- Permissions (Create, Read, Update, Delete)
-- Audit trail (created_by, modified_by, versions)
-- Print formats, Email templates
-
-#### When to Choose Frappe vs Django
-
-**Choose Frappe when:**
-
-- Building business applications (ERP, CRM, project management)
-- Need multi-tenancy out-of-the-box
-- Want rapid development with auto-generated UI
-- Need role-based permissions and workflows
-- Building for non-technical users who need customization
-
-**Choose Django when:**
-
-- Building consumer web apps (social media, e-commerce frontend)
-- Need full control over every aspect
-- Have highly custom UI requirements
-- Team is already Django-expert
-- Building API-only services
-
-**Hybrid Approach:**
-Many teams use both: Frappe for back-office/admin tools, Django for customer-facing web apps.
+See [Framework comparisons](13-explanation/06-framework-comparisons.md) for Frappe and Django project structures, conceptual mappings, and code examples.
 
 ---
 
@@ -848,26 +487,21 @@ Many teams use both: Frappe for back-office/admin tools, Django for customer-fac
 
 ### Official Documentation
 
-- [Frappe Framework Docs](https://frappeframework.com/docs) - Core framework documentation
-- [Frappe Docker Docs](https://github.com/frappe/frappe_docker/tree/main/docs) - This repository's docs
-- [ERPNext Documentation](https://docs.erpnext.com) - ERPNext user and developer docs
-- [Docker Documentation](https://docs.docker.com) - Docker fundamentals
+See [Official documentation](12-reference/index.md#official-documentation) for Frappe, ERPNext, and Docker documentation.
 
 ### Key Files in This Repository
 
-- [`docs/development.md`](development.md) - Detailed development setup
-- [`docs/container-setup/env-variables.md`](container-setup/env-variables.md) - Environment variable reference
-- [`docs/single-server-example.md`](single-server-example.md) - Production deployment guide
-- [`docs/site-operations.md`](site-operations.md) - Common site management tasks
-- [`development/installer.py`](../development/installer.py) - Automated setup script
-- [`pwd.yml`](../pwd.yml) - Quick test configuration
-- [`compose.yaml`](../compose.yaml) - Base Docker Compose configuration
+- [`docs/05-development/01-development.md`](05-development/01-development.md) - Detailed development setup
+- [`docs/02-setup/04-env-variables.md`](02-setup/04-env-variables.md) - Environment variable reference
+- [`docs/02-setup/07-single-server-example.md`](02-setup/07-single-server-example.md) - Production deployment guide
+- [`docs/04-operations/01-site-operations.md`](04-operations/01-site-operations.md) - Common site management tasks
+- `development/installer.py` - Automated setup script
+- [`pwd.yml`](https://github.com/frappe/frappe_docker/blob/main/pwd.yml) - Quick test configuration
+- [`compose.yaml`](https://github.com/frappe/frappe_docker/blob/main/compose.yaml) - Base Docker Compose configuration
 
 ### Community Resources
 
-- [Frappe Forum](https://discuss.frappe.io) - Community Q&A
-- [Frappe School](https://frappe.school) - Video tutorials
-- [Frappe GitHub](https://github.com/frappe/frappe) - Framework source code
+See [Community resources](12-reference/index.md#community-resources) for the Frappe forum, school, and framework source.
 
 ### Essential Docker Commands Reference
 
@@ -954,7 +588,7 @@ bench update                     # Update framework and apps
 
 ### Getting Help
 
-1. **Check existing docs** - Most issues covered in [`docs/troubleshoot.md`](troubleshoot.md)
+1. **Check existing docs** - Most issues covered in [`docs/07-troubleshooting/01-troubleshoot.md](07-troubleshooting/01-troubleshoot.md)
 2. **Search Frappe Forum** - [discuss.frappe.io](https://discuss.frappe.io)
 3. **GitHub Issues** - Search existing issues first
 4. **Discord/Telegram** - Community real-time chat (links in main repo)
@@ -965,7 +599,7 @@ Found issues or improvements for this guide?
 
 - Create an issue: [frappe_docker/issues](https://github.com/frappe/frappe_docker/issues)
 - Submit focused PRs: keep updates scoped and split large efforts across multiple pull requests.
-- Review [CONTRIBUTING.md](../CONTRIBUTING.md) for coding standards and review expectations.
+- Review CONTRIBUTING.md: for coding standards and review expectations.
 
 ---
 
