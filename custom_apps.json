@@ -1,7 +1,7 @@
 [
   {
     "url": "https://github.com/frappe/erpnext",
-    "branch": "v15.129.3"
+    "branch": "v15.129.5"
   },
   {
     "url": "https://github.com/frappe/payments",
@@ -9,7 +9,7 @@
   },
   {
     "url": "https://github.com/frappe/hrms",
-    "branch": "v15.64.13"
+    "branch": "v15.64.14"
   },
   {
     "url": "https://github.com/frappe/ecommerce_integrations",
@@ -33,7 +33,7 @@
   },
   {
     "url": "https://github.com/alyf-de/eu_einvoice",
-    "branch": "v15.18.0"
+    "branch": "v15.19.0"
   },
   {
     "url": "https://github.com/Meltingplot/Automated-purchase-process",
